@@ -16,6 +16,7 @@
 :root{color-scheme:light dark;--bg:#fff;--bg2:#f2f2f7;--ink:#111;--mut:#6e6e73;--line:#e3e3e8;--acc:#e8590c;--card:#fff}
 @media(prefers-color-scheme:dark){:root{--bg:#111113;--bg2:#1c1c1f;--ink:#f2f2f4;--mut:#9a9aa1;--line:#2c2c30;--card:#1c1c1f}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
 input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
@@ -132,9 +133,14 @@ article .meta{margin-bottom:18px}
     </div>
     <input type="file" id="opmlFile" hidden>
     <form class="addf" id="urlForm" hidden style="margin-top:8px"><input id="opmlUrl" type="text" autocapitalize="off" autocorrect="off" value="subscriptions.opml" aria-label="Линк към OPML"><button class="btn" type="submit">Импорт</button></form>
-    <h4>Прокси за изтегляне</h4>
-    <input id="proxy" type="url" autocapitalize="off" autocorrect="off" placeholder="https://моят-прокси.workers.dev/?url=">
-    <p class="hint">По избор. Браузърът не може да чете повечето емисии директно, затова те минават през прокси. Без собствен адрес се ползват безплатни публични проксита (понякога са бавни). Собственият ти Cloudflare Worker е най-надежден — виж README.</p>
+    <h4>Известия (личен сървър)</h4>
+    <div class="group" style="padding:12px 14px;display:grid;gap:8px">
+      <input id="wUrl" type="url" autocapitalize="off" autocorrect="off" placeholder="https://rss-bd.<акаунт>.workers.dev" aria-label="Адрес на сървъра">
+      <input id="wKey" type="text" autocapitalize="off" autocorrect="off" placeholder="Тайна дума" aria-label="Тайна дума">
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="bPush" type="button">Включи известия</button><button class="btn" id="bTest" type="button" style="background:var(--bg);color:var(--acc)">Тест</button></div>
+      <small id="pushState" style="color:var(--mut)"></small>
+    </div>
+    <p class="hint">Сървърът проверява емисиите всеки час от 09:00 до 18:00 и ти праща известие за новите статии, дори приложението да е затворено. Той служи и като прокси за изтегляне. Как се прави — виж README.</p>
     <h4>Данни</h4>
     <div class="group">
       <button class="btn2" id="bPurge">Изтрий прочетените статии по-стари от 30 дни</button>
@@ -163,15 +169,40 @@ let feeds=LS.get('feeds',[]);          // {id,url,title,site,err,last}
 let items=[];                          // cached in memory
 let filter=LS.get('filter','all');     // all | unread | star | feed:<id>
 let shown=60, busy=false, current=null;
-const saveFeeds=()=>LS.set('feeds',feeds);
+let syncT;const saveFeeds=()=>{LS.set('feeds',feeds);clearTimeout(syncT);syncT=setTimeout(syncFeeds,800)};
+const wBase=()=>{const url=(LS.get('wUrl','')||'').trim().replace(/\/+$/,''),key=LS.get('wKey','');return url&&key?{url,key}:null};
+async function wCall(path,body){const w=wBase();if(!w)throw new Error('Попълни адрес и тайна дума');const r=await fetch(`${w.url}${path}?key=${encodeURIComponent(w.key)}`,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});const t=await r.text();let d;try{d=JSON.parse(t)}catch(e){d={error:t}}if(!r.ok)throw new Error(r.status===403?'Грешна тайна дума':d.error||('HTTP '+r.status));return d}
+const feedList=()=>feeds.map(f=>({url:f.url,title:f.title}));
+async function syncFeeds(){if(!wBase()||!LS.get('pushOn',false))return;try{await wCall('/feeds',{feeds:feedList()})}catch(e){}}
+function b64uToBytes(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+async function enablePush(){
+  const st=$('#pushState');
+  try{
+    if(!wBase())throw new Error('Попълни адрес и тайна дума');
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)){throw new Error(navigator.standalone===false||!matchMedia('(display-mode: standalone)').matches?'Отвори приложението от иконата на началния екран (iOS 16.4 или по-нов)':'Този браузър не поддържа известия')}
+    const perm=await Notification.requestPermission();
+    if(perm!=='granted')throw new Error('Известията са отказани. Включи ги от Настройки → Известия → Четец');
+    st.textContent='Свързване със сървъра…';
+    const {publicKey}=await wCall('/vapid');
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(sub&&LS.get('vapidKey','')!==publicKey){await sub.unsubscribe();sub=null}
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToBytes(publicKey)});
+    await wCall('/subscribe',{subscription:sub.toJSON(),feeds:feedList()});
+    LS.set('vapidKey',publicKey);LS.set('pushOn',true);pushState();toast('Известията са включени');
+  }catch(e){st.textContent=e.message||String(e);toast(e.message||'Грешка')}
+}
+async function pushState(){const st=$('#pushState');if(!st)return;if(!LS.get('pushOn',false)){st.textContent='Известията са изключени.';return}
+  try{const d=await wCall('/status');st.textContent=`Включени · ${d.feeds} емисии на сървъра`+(d.lastCheck?` · последна проверка ${new Date(d.lastCheck.at).toLocaleString('bg-BG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`:'')}catch(e){st.textContent='Включени · сървърът не отговаря: '+e.message}}
 const SUGG=[['BBC News','https://feeds.bbci.co.uk/news/rss.xml'],['The Verge','https://www.theverge.com/rss/index.xml'],['Hacker News','https://hnrss.org/frontpage'],['NASA','https://www.nasa.gov/feed/']];
 
 /* ---------- network ---------- */
 const PUBLIC=[u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://corsproxy.io/?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(u)];
 async function get(url){
-  const own=LS.get('proxy','');
+  const own=LS.get('proxy',''), w=wBase();
   const tries=[u=>u];
-  if(own) tries.push(u=>own.includes('{url}')?own.replace('{url}',encodeURIComponent(u)):own+encodeURIComponent(u));
+  if(w) tries.push(u=>`${w.url}/?key=${encodeURIComponent(w.key)}&url=${encodeURIComponent(u)}`);
+  else if(own) tries.push(u=>own.includes('{url}')?own.replace('{url}',encodeURIComponent(u)):own+encodeURIComponent(u));
   tries.push(...PUBLIC);
   let last;
   for(const t of tries){
@@ -301,7 +332,7 @@ addEventListener('popstate',closeViews);
 function renderSettings(){
   $('#feedList').innerHTML=feeds.length?feeds.map(f=>`<div class="row"><div class="t"><div>${esc(f.title)}</div><small class="${f.err?'err':''}">${esc(f.err?'Грешка: '+f.err:f.url)}</small></div><button class="ib" data-ren="${esc(f.id)}" aria-label="Преименувай"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button class="ib del" data-del="${esc(f.id)}" aria-label="Премахни"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join(''):'<div class="row"><div class="t" style="color:var(--mut)">Няма абонаменти</div></div>';
   $('#sugg').innerHTML=SUGG.filter(([,u])=>!feeds.some(f=>f.url===u)).map(([n,u])=>`<button class="chip" data-sug="${esc(u)}">+ ${esc(n)}</button>`).join('');
-  $('#proxy').value=LS.get('proxy','');
+  $('#wUrl').value=LS.get('wUrl','');$('#wKey').value=LS.get('wKey','');pushState();
 }
 async function removeFeed(id,btn){
   if(btn.dataset.sure!=='1'){btn.dataset.sure='1';btn.style.background='#d33';btn.style.color='#fff';toast('Натисни пак, за да премахнеш');setTimeout(()=>{btn.dataset.sure='';btn.style.background='';btn.style.color=''},3000);return}
@@ -342,9 +373,13 @@ $('#opmlFile').onchange=async e=>{const f=e.target.files[0];if(f)importOpml(awai
 $('#bImportUrl').onclick=()=>{const f=$('#urlForm');f.hidden=!f.hidden;if(!f.hidden)$('#opmlUrl').focus()};
 $('#urlForm').onsubmit=async e=>{e.preventDefault();try{const u=new URL($('#opmlUrl').value.trim(),location.href).href;await importOpml(await get(u));$('#urlForm').hidden=true}catch(er){toast('Не мога да прочета файла: '+(er.message||er))}};
 $('#bExport').onclick=()=>feeds.length?exportOpml():toast('Няма какво да експортираш');
-$('#proxy').onchange=e=>{LS.set('proxy',e.target.value.trim());toast('Проксито е запазено')};
+$('#wUrl').onchange=e=>LS.set('wUrl',e.target.value.trim());
+$('#wKey').onchange=e=>LS.set('wKey',e.target.value.trim());
+$('#bPush').onclick=()=>{LS.set('wUrl',$('#wUrl').value.trim());LS.set('wKey',$('#wKey').value.trim());enablePush()};
+$('#bTest').onclick=async()=>{LS.set('wUrl',$('#wUrl').value.trim());LS.set('wKey',$('#wKey').value.trim());try{const d=await wCall('/test');toast(d.devices?'Изпратено — провери за известие':'Първо натисни „Включи известия“')}catch(e){toast(e.message)}};
 $('#bPurge').onclick=async()=>{const lim=Date.now()-30*864e5;const ids=items.filter(i=>i.read&&!i.star&&i.ts<lim).map(i=>i.id);await delItems(ids);await reload();toast(`Изтрити ${ids.length} статии`)};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LS.get('lastRefresh',0)>15*60e3)refresh()});
+const clearBadge=()=>{try{navigator.clearAppBadge&&navigator.clearAppBadge()}catch(e){}};clearBadge();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)clearBadge();if(!document.hidden&&Date.now()-LS.get('lastRefresh',0)>15*60e3)refresh()});
 
 /* ---------- start ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
