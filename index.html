@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Четец">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Четец</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--bg2:#f2f2f7;--ink:#111;--mut:#6e6e73;--line:#e3e3e8;--acc:#e8590c;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#111113;--bg2:#1c1c1f;--ink:#f2f2f4;--mut:#9a9aa1;--line:#2c2c30;--card:#1c1c1f}}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
+input:focus{outline:2px solid var(--acc);outline-offset:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ib{min-width:44px;height:44px;display:grid;place-items:center;border-radius:10px;color:var(--acc)}
+.ib svg{width:24px;height:24px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:env(safe-area-inset-top) max(env(safe-area-inset-right),8px) 0 max(env(safe-area-inset-left),8px);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:4px;height:52px}
+.top h1{flex:1;margin:0 0 0 8px;font-size:28px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.seg{display:flex;gap:6px;overflow-x:auto;padding:4px 8px 10px;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}
+.chip{flex:none;height:34px;padding:0 14px;border-radius:17px;background:var(--bg2);font-size:15px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--acc);color:#fff}
+.chip b{font-weight:600;margin-left:4px;opacity:.75}
+
+main{padding-bottom:calc(env(safe-area-inset-bottom) + 24px)}
+.status{padding:8px 16px;font-size:13px;color:var(--mut);min-height:20px}
+.item{display:block;width:100%;text-align:left;padding:12px max(env(safe-area-inset-right),16px) 12px max(env(safe-area-inset-left),16px);border-bottom:1px solid var(--line);position:relative}
+.item:active{background:var(--bg2)}
+.meta{font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center;margin-bottom:2px}
+.meta .src{font-weight:600;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta time{white-space:nowrap;margin-left:auto}
+.item h3{margin:0;font-size:17px;line-height:1.3;font-weight:600}
+.item p{margin:3px 0 0;font-size:15px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.item.read h3{font-weight:400;color:var(--mut)}
+.item:not(.read)::before{content:"";position:absolute;left:5px;top:20px;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.star{color:#f5a623}
+.more{display:block;margin:16px auto;padding:10px 20px;border-radius:10px;background:var(--bg2);font-size:15px}
+.empty{padding:48px 24px;text-align:center;color:var(--mut)}
+.empty h2{color:var(--ink);font-size:22px;margin:12px 0 6px}
+.empty svg{width:64px;height:64px;color:var(--acc)}
+
+.view{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;transform:translateX(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);visibility:hidden}
+.view.open{transform:none;visibility:visible}
+.view header{border-bottom-color:transparent}
+.view .top h1{font-size:17px;font-weight:600;text-align:center;margin:0}
+article{max-width:680px;margin:0 auto;padding:8px max(env(safe-area-inset-right),20px) calc(env(safe-area-inset-bottom) + 48px) max(env(safe-area-inset-left),20px)}
+article h2{font-size:26px;line-height:1.2;margin:8px 0 8px;letter-spacing:-.01em}
+article .meta{margin-bottom:18px}
+.body{font-size:18px;line-height:1.6;overflow-wrap:anywhere}
+.body img,.body video,.body iframe{max-width:100%;height:auto;border-radius:8px}
+.body figure{margin:16px 0}.body figcaption{font-size:14px;color:var(--mut)}
+.body a{color:var(--acc)}
+.body pre{overflow-x:auto;background:var(--bg2);padding:12px;border-radius:8px;font-size:14px}
+.body blockquote{margin:12px 0;padding-left:14px;border-left:3px solid var(--line);color:var(--mut)}
+.body table{display:block;overflow-x:auto;border-collapse:collapse;font-size:15px}
+.orig{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:28px;height:50px;border-radius:12px;background:var(--acc);color:#fff;text-decoration:none;font-weight:600}
+
+.sec{padding:0 max(env(safe-area-inset-right),16px) 0 max(env(safe-area-inset-left),16px);max-width:680px;margin:0 auto}
+.sec h4{font-size:13px;font-weight:500;color:var(--mut);margin:24px 4px 6px}
+.group{background:var(--bg2);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 6px 6px 14px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .t{flex:1;overflow:hidden}
+.row .t div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t small{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .err{color:#d33}
+.del{color:#d33}
+.btn{height:44px;padding:0 16px;border-radius:10px;background:var(--acc);color:#fff;font-weight:600;white-space:nowrap}
+.btn2{display:block;width:100%;text-align:left;padding:13px 14px;border-bottom:1px solid var(--line);color:var(--acc)}
+.btn2:last-child{border-bottom:0}
+.addf{display:flex;gap:8px}.addf input{flex:1;width:auto}.addf .btn{flex:none}
+.hint{font-size:13px;color:var(--mut);margin:6px 4px}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translate(-50%,20px);background:#222;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;transition:.25s;z-index:50;max-width:90vw;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1 id="ttl">Всички</h1>
+    <button class="ib" id="bRefresh" aria-label="Обнови"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+    <button class="ib" id="bAll" aria-label="Маркирай всички като прочетени"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13l4 4L16 7"/><path d="M12 15l2 2L22 7"/></svg></button>
+    <button class="ib" id="bSettings" aria-label="Абонаменти и настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--bg)"/><circle cx="15" cy="12" r="2" fill="var(--bg)"/><circle cx="8" cy="18" r="2" fill="var(--bg)"/></svg></button>
+  </div>
+  <nav class="seg" id="filters"></nav>
+</header>
+<main>
+  <div class="status" id="status"></div>
+  <div id="list"></div>
+</main>
+
+<section class="view" id="reader" aria-label="Статия">
+  <header><div class="top">
+    <button class="ib" id="rBack" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h1></h1>
+    <button class="ib" id="rUnread" aria-label="Маркирай като непрочетена"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/></svg></button>
+    <button class="ib" id="rStar" aria-label="Любима"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4 6.5 20.3l1-6.2L3 9.7l6.2-.9z"/></svg></button>
+  </div></header>
+  <article id="art"></article>
+</section>
+
+<section class="view" id="settings" aria-label="Абонаменти">
+  <header><div class="top">
+    <button class="ib" id="sBack" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h1>Абонаменти</h1><span class="ib"></span>
+  </div></header>
+  <div class="sec">
+    <h4>Добави емисия</h4>
+    <form class="addf" id="addForm"><input id="addUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="Адрес на сайт или RSS" required><button class="btn" type="submit">Добави</button></form>
+    <p class="hint">Може да поставиш адреса на самия сайт — приложението само ще потърси емисията му.</p>
+    <div class="sugg" id="sugg"></div>
+    <h4>Моите емисии</h4>
+    <div class="group" id="feedList"></div>
+    <h4>Импорт и експорт</h4>
+    <div class="group">
+      <button class="btn2" id="bImport">Импортирай OPML файл…</button>
+      <button class="btn2" id="bExport">Експортирай като OPML</button>
+    </div>
+    <input type="file" id="opmlFile" accept=".opml,.xml,text/xml,text/x-opml,application/xml" hidden>
+    <h4>Прокси за изтегляне</h4>
+    <input id="proxy" type="url" autocapitalize="off" autocorrect="off" placeholder="https://моят-прокси.workers.dev/?url=">
+    <p class="hint">По избор. Браузърът не може да чете повечето емисии директно, затова те минават през прокси. Без собствен адрес се ползват безплатни публични проксита (понякога са бавни). Собственият ти Cloudflare Worker е най-надежден — виж README.</p>
+    <h4>Данни</h4>
+    <div class="group">
+      <button class="btn2" id="bPurge">Изтрий прочетените статии по-стари от 30 дни</button>
+    </div>
+  </div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="purify.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem('rss.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('rss.'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- IndexedDB ---------- */
+let dbp;
+function db(){return dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('rss',1);r.onupgradeneeded=()=>{const s=r.result.createObjectStore('items',{keyPath:'id'});s.createIndex('feed','feed')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))}
+async function tx(mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('items',mode);const s=t.objectStore('items');const out=fn(s);t.oncomplete=()=>res(out&&out.result!==undefined?out.result:out);t.onerror=()=>rej(t.error)})}
+const allItems=()=>tx('readonly',s=>s.getAll());
+const putItems=arr=>tx('readwrite',s=>{arr.forEach(i=>s.put(i))});
+const delItems=ids=>tx('readwrite',s=>{ids.forEach(i=>s.delete(i))});
+
+/* ---------- state ---------- */
+let feeds=LS.get('feeds',[]);          // {id,url,title,site,err,last}
+let items=[];                          // cached in memory
+let filter=LS.get('filter','all');     // all | unread | star | feed:<id>
+let shown=60, busy=false, current=null;
+const saveFeeds=()=>LS.set('feeds',feeds);
+const SUGG=[['BBC News','https://feeds.bbci.co.uk/news/rss.xml'],['The Verge','https://www.theverge.com/rss/index.xml'],['Hacker News','https://hnrss.org/frontpage'],['NASA','https://www.nasa.gov/feed/']];
+
+/* ---------- network ---------- */
+const PUBLIC=[u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://corsproxy.io/?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(u)];
+async function get(url){
+  const own=LS.get('proxy','');
+  const tries=[u=>u];
+  if(own) tries.push(u=>own.includes('{url}')?own.replace('{url}',encodeURIComponent(u)):own+encodeURIComponent(u));
+  tries.push(...PUBLIC);
+  let last;
+  for(const t of tries){
+    try{
+      const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),12000);
+      const r=await fetch(t(url),{signal:ctl.signal,cache:'no-store'});clearTimeout(tm);
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const txt=await r.text();
+      if(!txt.trim()) throw new Error('празен отговор');
+      return txt;
+    }catch(e){last=e}
+  }
+  throw last||new Error('няма връзка');
+}
+
+/* ---------- parsing ---------- */
+const kid=(el,...names)=>{for(const n of names){for(const c of el.children){if(c.localName===n||c.nodeName===n)return c}}return null};
+const txt=(el,...n)=>{const c=kid(el,...n);return c?c.textContent.trim():''};
+function parseFeed(xml,url){
+  const doc=new DOMParser().parseFromString(xml,'application/xml');
+  if(doc.querySelector('parsererror')) return null;
+  const root=doc.documentElement, name=root.localName;
+  let ch, entries, atom=false;
+  if(name==='rss'){ch=kid(root,'channel');entries=[...ch.children].filter(e=>e.localName==='item')}
+  else if(name==='feed'){atom=true;ch=root;entries=[...root.children].filter(e=>e.localName==='entry')}
+  else if(name==='RDF'){ch=kid(root,'channel');entries=[...root.children].filter(e=>e.localName==='item')}
+  else return null;
+  const linkOf=el=>{if(!atom)return txt(el,'link')||'';const ls=[...el.children].filter(c=>c.localName==='link');const a=ls.find(l=>!l.getAttribute('rel')||l.getAttribute('rel')==='alternate')||ls[0];return a?a.getAttribute('href')||'':''};
+  const abs=(u,b)=>{try{return new URL(u,b).href}catch(e){return u}};
+  const site=abs(linkOf(ch),url);
+  const out=entries.map(e=>{
+    const link=abs(linkOf(e),site||url);
+    const html=atom?(txt(e,'content')||txt(e,'summary')):(txt(e,'encoded')||txt(e,'description')||txt(e,'summary'));
+    const d=txt(e,'pubDate','published','updated','date');
+    let ts=Date.parse(d); if(isNaN(ts)) ts=Date.parse(d.replace(/\s+[A-Z]{3,4}$/,''));
+    const encl=[...e.children].find(c=>c.localName==='enclosure'&&/^image/.test(c.getAttribute('type')||''));
+    const thumb=[...e.getElementsByTagNameNS('*','thumbnail'),...e.getElementsByTagNameNS('*','content')].find(c=>c.getAttribute&&c.getAttribute('url')&&/image|jpg|jpeg|png|webp/i.test((c.getAttribute('type')||'')+c.getAttribute('url')));
+    return {guid:txt(e,'guid','id')||link||txt(e,'title'),title:txt(e,'title')||'(без заглавие)',link,html,ts:isNaN(ts)?null:ts,img:encl?encl.getAttribute('url'):thumb?thumb.getAttribute('url'):'',author:txt(e,'creator','author')};
+  });
+  return {title:txt(ch,'title')||new URL(url).hostname,site,entries:out};
+}
+function discover(html,base){
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const l=doc.querySelector('link[rel~=alternate][type*="rss"],link[rel~=alternate][type*="atom"],link[rel~=alternate][type*="feed"]');
+  return l?new URL(l.getAttribute('href'),base).href:null;
+}
+const plain=h=>{const d=new DOMParser().parseFromString(String(h||'').replace(/<(script|style)[\s\S]*?<\/\1>/gi,'').replace(/<\/?(p|div|br|li|h\d|figure|tr)\b[^>]*>/gi,' '),'text/html');return (d.body.textContent||'').replace(/\s+/g,' ').trim()};
+const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
+
+/* ---------- feed ops ---------- */
+async function addFeed(input){
+  let url=input.trim(); if(!/^https?:\/\//i.test(url)) url='https://'+url;
+  if(feeds.some(f=>f.url===url)) return toast('Вече си абониран');
+  toast('Търся емисията…',true);
+  let body=await get(url), parsed=parseFeed(body,url);
+  if(!parsed){const f=discover(body,url);if(!f) throw new Error('Не намерих RSS на този адрес');url=f;if(feeds.some(x=>x.url===url))return toast('Вече си абониран');body=await get(url);parsed=parseFeed(body,url);if(!parsed)throw new Error('Емисията не може да се прочете')}
+  const feed={id:hash(url),url,title:parsed.title,site:parsed.site,err:'',last:Date.now()};
+  feeds.push(feed);saveFeeds();
+  await merge(feed,parsed.entries,true);
+  toast('Добавено: '+feed.title);renderSettings();await reload();
+}
+async function merge(feed,entries,first){
+  const have=new Set(items.map(i=>i.id)); const now=Date.now(); const add=[];
+  entries.forEach((e,n)=>{const id=feed.id+':'+hash(e.guid);if(have.has(id))return;
+    add.push({id,feed:feed.id,title:e.title,link:e.link,html:e.html,img:e.img,author:e.author,ts:e.ts||now-n,read:first&&n>=20,star:false,added:now})});
+  if(add.length) await putItems(add);
+  return add.length;
+}
+async function refresh(){
+  if(busy||!feeds.length) return; busy=true; $('#bRefresh').classList.add('spin');
+  let done=0,newC=0; const q=[...feeds];
+  const status=()=>$('#status').textContent=`Обновяване… ${done}/${feeds.length}`;status();
+  async function worker(){while(q.length){const f=q.shift();try{const p=parseFeed(await get(f.url),f.url);if(!p)throw new Error('невалидна емисия');newC+=await merge(f,p.entries,false);f.err='';f.last=Date.now();if(!f.title)f.title=p.title}catch(e){f.err=e.message||'грешка'}done++;status()}}
+  await Promise.all([1,2,3,4].map(worker));
+  saveFeeds(); LS.set('lastRefresh',Date.now()); busy=false; $('#bRefresh').classList.remove('spin');
+  await reload(); const errs=feeds.filter(f=>f.err).length;
+  toast(newC?`${newC} нови статии`:'Няма нови статии'+(errs?` · ${errs} с грешка`:''));
+}
+
+/* ---------- render ---------- */
+const feedById=id=>feeds.find(f=>f.id===id);
+function ago(ts){const s=(Date.now()-ts)/1000;if(s<60)return'сега';if(s<3600)return Math.floor(s/60)+' мин';if(s<86400)return Math.floor(s/3600)+' ч';if(s<7*86400)return Math.floor(s/86400)+' д';return new Date(ts).toLocaleDateString('bg-BG',{day:'numeric',month:'short'})}
+async function reload(){items=await allItems();items.sort((a,b)=>b.ts-a.ts);render()}
+function visible(){
+  if(filter==='unread')return items.filter(i=>!i.read);
+  if(filter==='star')return items.filter(i=>i.star);
+  if(filter.startsWith('feed:'))return items.filter(i=>i.feed===filter.slice(5));
+  return items;
+}
+function render(){
+  const unread=items.filter(i=>!i.read).length, stars=items.filter(i=>i.star).length;
+  const chips=[['all','Всички',''],['unread','Непрочетени',unread||''],['star','Любими',stars||''],...feeds.map(f=>['feed:'+f.id,f.title,items.filter(i=>i.feed===f.id&&!i.read).length||''])];
+  if(!chips.some(c=>c[0]===filter))filter='all';
+  $('#filters').innerHTML=chips.map(([k,l,n])=>`<button class="chip" data-f="${esc(k)}" aria-pressed="${k===filter}">${esc(l)}${n?`<b>${n}</b>`:''}</button>`).join('');
+  $('#ttl').textContent=chips.find(c=>c[0]===filter)[1];
+  document.title=unread?`Четец (${unread})`:'Четец';
+  if(!busy){const lr=LS.get('lastRefresh',0);$('#status').textContent=lr?'Обновено преди '+ago(lr):''}
+  if(!feeds.length){$('#list').innerHTML=`<div class="empty"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="18" r="2.2"/><path d="M4 10.5a9.5 9.5 0 0 1 9.5 9.5h-2.6A6.9 6.9 0 0 0 4 13.1zM4 4.5A15.5 15.5 0 0 1 19.5 20h-2.6A12.9 12.9 0 0 0 4 7.1z"/></svg><h2>Още нямаш емисии</h2><p>Добави първия си сайт и статиите му ще се появят тук.</p><button class="btn" data-open="settings">Добави емисия</button></div>`;return}
+  const v=visible();
+  if(!v.length){$('#list').innerHTML=`<div class="empty"><h2>${filter==='unread'?'Всичко е прочетено':filter==='star'?'Няма любими':'Няма статии'}</h2><p>${filter==='star'?'Натисни звездата в статия, за да я запазиш тук.':'Дръпни обновяване горе вдясно.'}</p></div>`;return}
+  $('#list').innerHTML=v.slice(0,shown).map(i=>{const f=feedById(i.feed);const sn=plain(i.html).slice(0,220);
+    return `<button class="item${i.read?' read':''}" data-id="${esc(i.id)}"><div class="meta"><span class="src">${esc(f?f.title:'')}</span>${i.star?'<span class="star">★</span>':''}<time>${ago(i.ts)}</time></div><h3>${esc(i.title)}</h3>${sn?`<p>${esc(sn)}</p>`:''}</button>`}).join('')
+    +(v.length>shown?`<button class="more" id="more">Още ${Math.min(60,v.length-shown)} от ${v.length-shown}</button>`:'');
+}
+
+/* ---------- reader ---------- */
+DOMPurify.addHook('afterSanitizeAttributes',n=>{
+  if(n.tagName==='A'){n.setAttribute('target','_blank');n.setAttribute('rel','noopener')}
+  if(n.tagName==='IMG'){n.setAttribute('loading','lazy');n.removeAttribute('width');n.removeAttribute('height')}
+  for(const a of ['href','src']){const v=n.getAttribute&&n.getAttribute(a);if(v&&current){try{n.setAttribute(a,new URL(v,current.link||undefined).href)}catch(e){}}}
+});
+async function openItem(id){
+  const it=items.find(i=>i.id===id); if(!it)return; current=it; const f=feedById(it.feed);
+  let body=DOMPurify.sanitize(it.html||'',{FORBID_TAGS:['style','form','input','button'],FORBID_ATTR:['style','class','id']});
+  if(it.img&&!/<img/i.test(body)) body=`<figure><img src="${esc(it.img)}" alt=""></figure>`+body;
+  $('#reader h1').textContent=f?f.title:'';
+  $('#art').innerHTML=`<h2>${esc(it.title)}</h2><div class="meta"><span class="src">${esc(f?f.title:'')}</span>${it.author?`<span>· ${esc(it.author)}</span>`:''}<time>${new Date(it.ts).toLocaleString('bg-BG',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}</time></div><div class="body">${body||'<p style="color:var(--mut)">Емисията не съдържа текст за тази статия.</p>'}</div>${it.link?`<a class="orig" href="${esc(it.link)}" target="_blank" rel="noopener">Отвори в сайта ↗</a>`:''}`;
+  setStar();$('#reader').scrollTop=0;open('reader');
+  if(!it.read){it.read=true;await putItems([it]);render()}
+}
+function setStar(){const b=$('#rStar');b.querySelector('svg').setAttribute('fill',current&&current.star?'currentColor':'none');b.setAttribute('aria-pressed',!!(current&&current.star))}
+function open(id){$('#'+id).classList.add('open');history.pushState({v:id},'')}
+function closeViews(){document.querySelectorAll('.view.open').forEach(v=>v.classList.remove('open'))}
+addEventListener('popstate',closeViews);
+
+/* ---------- settings ---------- */
+function renderSettings(){
+  $('#feedList').innerHTML=feeds.length?feeds.map(f=>`<div class="row"><div class="t"><div>${esc(f.title)}</div><small class="${f.err?'err':''}">${esc(f.err?'Грешка: '+f.err:f.url)}</small></div><button class="ib" data-ren="${esc(f.id)}" aria-label="Преименувай"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button class="ib del" data-del="${esc(f.id)}" aria-label="Премахни"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join(''):'<div class="row"><div class="t" style="color:var(--mut)">Няма абонаменти</div></div>';
+  $('#sugg').innerHTML=SUGG.filter(([,u])=>!feeds.some(f=>f.url===u)).map(([n,u])=>`<button class="chip" data-sug="${esc(u)}">+ ${esc(n)}</button>`).join('');
+  $('#proxy').value=LS.get('proxy','');
+}
+async function removeFeed(id,btn){
+  if(btn.dataset.sure!=='1'){btn.dataset.sure='1';btn.style.background='#d33';btn.style.color='#fff';toast('Натисни пак, за да премахнеш');setTimeout(()=>{btn.dataset.sure='';btn.style.background='';btn.style.color=''},3000);return}
+  feeds=feeds.filter(f=>f.id!==id);saveFeeds();await delItems(items.filter(i=>i.feed===id).map(i=>i.id));renderSettings();await reload();toast('Премахнато');
+}
+function exportOpml(){
+  const body=feeds.map(f=>`    <outline type="rss" text="${esc(f.title)}" title="${esc(f.title)}" xmlUrl="${esc(f.url)}" htmlUrl="${esc(f.site||'')}"/>`).join('\n');
+  const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>Четец – абонаменти</title></head>\n  <body>\n${body}\n  </body>\n</opml>\n`;
+  const file=new File([xml],'chetec-abonamenti.opml',{type:'text/xml'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file]}).catch(()=>{});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();a.remove();
+}
+async function importOpml(text){
+  const doc=new DOMParser().parseFromString(text,'application/xml');
+  const outs=[...doc.querySelectorAll('outline[xmlUrl]')];let n=0;
+  for(const o of outs){const url=o.getAttribute('xmlUrl');if(feeds.some(f=>f.url===url))continue;feeds.push({id:hash(url),url,title:o.getAttribute('title')||o.getAttribute('text')||url,site:o.getAttribute('htmlUrl')||'',err:'',last:0});n++}
+  saveFeeds();renderSettings();render();toast(n?`Импортирани ${n} емисии`:'Няма нови емисии във файла');if(n)refresh();
+}
+
+/* ---------- toast ---------- */
+let tt;function toast(m,stay){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);if(!stay)tt=setTimeout(()=>t.classList.remove('on'),2600)}
+
+/* ---------- events ---------- */
+$('#filters').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;filter=b.dataset.f;LS.set('filter',filter);shown=60;render();scrollTo(0,0);b.scrollIntoView({inline:'nearest',block:'nearest'})});
+$('#list').addEventListener('click',e=>{const it=e.target.closest('[data-id]');if(it)return openItem(it.dataset.id);if(e.target.id==='more'){shown+=60;render()}if(e.target.closest('[data-open]')){renderSettings();open('settings')}});
+$('#bRefresh').onclick=refresh;
+$('#bAll').onclick=async()=>{const v=visible().filter(i=>!i.read);if(!v.length)return toast('Няма непрочетени');v.forEach(i=>i.read=true);await putItems(v);render();toast(`${v.length} маркирани като прочетени`)};
+$('#bSettings').onclick=()=>{renderSettings();open('settings')};
+$('#rBack').onclick=$('#sBack').onclick=()=>history.back();
+$('#rStar').onclick=async()=>{current.star=!current.star;await putItems([current]);setStar();render()};
+$('#rUnread').onclick=async()=>{current.read=false;await putItems([current]);render();history.back();toast('Маркирана като непрочетена')};
+$('#addForm').onsubmit=async e=>{e.preventDefault();const i=$('#addUrl');try{await addFeed(i.value);i.value=''}catch(er){toast(er.message||'Грешка при добавяне')}};
+$('#sugg').addEventListener('click',async e=>{const b=e.target.closest('[data-sug]');if(!b)return;try{await addFeed(b.dataset.sug)}catch(er){toast(er.message)}});
+$('#feedList').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d)return removeFeed(d.dataset.del,d);const r=e.target.closest('[data-ren]');if(r){const row=r.closest('.row');const f=feedById(r.dataset.ren);row.querySelector('.t').innerHTML=`<input value="${esc(f.title)}" aria-label="Ново име">`;const inp=row.querySelector('input');inp.focus();inp.select();const done=()=>{f.title=inp.value.trim()||f.title;saveFeeds();renderSettings();render()};inp.onblur=done;inp.onkeydown=k=>{if(k.key==='Enter')inp.blur()}}});
+$('#bImport').onclick=()=>$('#opmlFile').click();
+$('#opmlFile').onchange=async e=>{const f=e.target.files[0];if(f)importOpml(await f.text());e.target.value=''};
+$('#bExport').onclick=()=>feeds.length?exportOpml():toast('Няма какво да експортираш');
+$('#proxy').onchange=e=>{LS.set('proxy',e.target.value.trim());toast('Проксито е запазено')};
+$('#bPurge').onclick=async()=>{const lim=Date.now()-30*864e5;const ids=items.filter(i=>i.read&&!i.star&&i.ts<lim).map(i=>i.id);await delItems(ids);await reload();toast(`Изтрити ${ids.length} статии`)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LS.get('lastRefresh',0)>15*60e3)refresh()});
+
+/* ---------- start ---------- */
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+reload().then(()=>{if(Date.now()-LS.get('lastRefresh',0)>15*60e3)refresh()}).catch(e=>{$('#status').textContent='Хранилището не е достъпно: '+e.message});
+}
+</script>
+</body>
+</html>
