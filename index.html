@@ -6,12 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Четец">
+<meta name="apple-mobile-web-app-title" content="Boyan1">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Четец</title>
+<title>Boyan1</title>
 <style>
 :root{color-scheme:light dark;--bg:#fff;--bg2:#f2f2f7;--ink:#111;--mut:#6e6e73;--line:#e3e3e8;--acc:#e8590c;--card:#fff}
 @media(prefers-color-scheme:dark){:root{--bg:#111113;--bg2:#1c1c1f;--ink:#f2f2f4;--mut:#9a9aa1;--line:#2c2c30;--card:#1c1c1f}}
@@ -181,7 +181,7 @@ async function enablePush(){
     if(!wBase())throw new Error('Попълни адрес и тайна дума');
     if(!('serviceWorker' in navigator)||!('PushManager' in window)){throw new Error(navigator.standalone===false||!matchMedia('(display-mode: standalone)').matches?'Отвори приложението от иконата на началния екран (iOS 16.4 или по-нов)':'Този браузър не поддържа известия')}
     const perm=await Notification.requestPermission();
-    if(perm!=='granted')throw new Error('Известията са отказани. Включи ги от Настройки → Известия → Четец');
+    if(perm!=='granted')throw new Error('Известията са отказани. Включи ги от Настройки → Известия → Boyan1');
     st.textContent='Свързване със сървъра…';
     const {publicKey}=await wCall('/vapid');
     const reg=await navigator.serviceWorker.ready;
@@ -298,7 +298,7 @@ function render(){
   if(!chips.some(c=>c[0]===filter))filter='all';
   $('#filters').innerHTML=chips.map(([k,l,n])=>`<button class="chip" data-f="${esc(k)}" aria-pressed="${k===filter}">${esc(l)}${n?`<b>${n}</b>`:''}</button>`).join('');
   $('#ttl').textContent=chips.find(c=>c[0]===filter)[1];
-  document.title=unread?`Четец (${unread})`:'Четец';
+  document.title=unread?`Boyan1 (${unread})`:'Boyan1';
   if(!busy){const lr=LS.get('lastRefresh',0);$('#status').textContent=lr?'Обновено преди '+ago(lr):''}
   if(!feeds.length){$('#list').innerHTML=`<div class="empty"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="18" r="2.2"/><path d="M4 10.5a9.5 9.5 0 0 1 9.5 9.5h-2.6A6.9 6.9 0 0 0 4 13.1zM4 4.5A15.5 15.5 0 0 1 19.5 20h-2.6A12.9 12.9 0 0 0 4 7.1z"/></svg><h2>Още нямаш емисии</h2><p>Добави първия си сайт и статиите му ще се появят тук.</p><button class="btn" data-open="settings">Добави емисия</button></div>`;return}
   const v=visible();
@@ -340,8 +340,8 @@ async function removeFeed(id,btn){
 }
 function exportOpml(){
   const body=feeds.map(f=>`    <outline type="rss" text="${esc(f.title)}" title="${esc(f.title)}" xmlUrl="${esc(f.url)}" htmlUrl="${esc(f.site||'')}"/>`).join('\n');
-  const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>Четец – абонаменти</title></head>\n  <body>\n${body}\n  </body>\n</opml>\n`;
-  const file=new File([xml],'chetec-abonamenti.opml',{type:'text/xml'});
+  const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0">\n  <head><title>Boyan1 – абонаменти</title></head>\n  <body>\n${body}\n  </body>\n</opml>\n`;
+  const file=new File([xml],'boyan1-abonamenti.opml',{type:'text/xml'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file]}).catch(()=>{});return}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.append(a);a.click();a.remove();
 }

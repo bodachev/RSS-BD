@@ -1,5 +1,5 @@
 // Кешира самото приложение, за да се отваря и без интернет.
-const CACHE = 'chetec-v3';
+const CACHE = 'boyan1-v4';
 const SHELL = ['./', './index.html', './purify.min.js', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -27,7 +27,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
-  const jobs = [self.registration.showNotification(d.title || 'Четец', {
+  const jobs = [self.registration.showNotification(d.title || 'Boyan1', {
     body: d.body || 'Има нови статии',
     icon: 'icon-192.png',
     badge: 'icon-192.png',
