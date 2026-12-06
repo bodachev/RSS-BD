@@ -127,9 +127,11 @@ article .meta{margin-bottom:18px}
     <h4>Импорт и експорт</h4>
     <div class="group">
       <button class="btn2" id="bImport">Импортирай OPML файл…</button>
+      <button class="btn2" id="bImportUrl">Импортирай от линк…</button>
       <button class="btn2" id="bExport">Експортирай като OPML</button>
     </div>
-    <input type="file" id="opmlFile" accept=".opml,.xml,text/xml,text/x-opml,application/xml" hidden>
+    <input type="file" id="opmlFile" hidden>
+    <form class="addf" id="urlForm" hidden style="margin-top:8px"><input id="opmlUrl" type="text" autocapitalize="off" autocorrect="off" value="subscriptions.opml" aria-label="Линк към OPML"><button class="btn" type="submit">Импорт</button></form>
     <h4>Прокси за изтегляне</h4>
     <input id="proxy" type="url" autocapitalize="off" autocorrect="off" placeholder="https://моят-прокси.workers.dev/?url=">
     <p class="hint">По избор. Браузърът не може да чете повечето емисии директно, затова те минават през прокси. Без собствен адрес се ползват безплатни публични проксита (понякога са бавни). Собственият ти Cloudflare Worker е най-надежден — виж README.</p>
@@ -314,8 +316,9 @@ function exportOpml(){
 }
 async function importOpml(text){
   const doc=new DOMParser().parseFromString(text,'application/xml');
-  const outs=[...doc.querySelectorAll('outline[xmlUrl]')];let n=0;
-  for(const o of outs){const url=o.getAttribute('xmlUrl');if(feeds.some(f=>f.url===url))continue;feeds.push({id:hash(url),url,title:o.getAttribute('title')||o.getAttribute('text')||url,site:o.getAttribute('htmlUrl')||'',err:'',last:0});n++}
+  if(doc.querySelector('parsererror'))return toast('Файлът не е валиден OPML');
+  const outs=[...doc.querySelectorAll('outline')].filter(o=>o.getAttribute('xmlUrl')||o.getAttribute('xmlurl'));let n=0;
+  for(const o of outs){const url=o.getAttribute('xmlUrl')||o.getAttribute('xmlurl');if(feeds.some(f=>f.url===url))continue;feeds.push({id:hash(url),url,title:o.getAttribute('title')||o.getAttribute('text')||url,site:o.getAttribute('htmlUrl')||'',err:'',last:0});n++}
   saveFeeds();renderSettings();render();toast(n?`Импортирани ${n} емисии`:'Няма нови емисии във файла');if(n)refresh();
 }
 
@@ -336,6 +339,8 @@ $('#sugg').addEventListener('click',async e=>{const b=e.target.closest('[data-su
 $('#feedList').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d)return removeFeed(d.dataset.del,d);const r=e.target.closest('[data-ren]');if(r){const row=r.closest('.row');const f=feedById(r.dataset.ren);row.querySelector('.t').innerHTML=`<input value="${esc(f.title)}" aria-label="Ново име">`;const inp=row.querySelector('input');inp.focus();inp.select();const done=()=>{f.title=inp.value.trim()||f.title;saveFeeds();renderSettings();render()};inp.onblur=done;inp.onkeydown=k=>{if(k.key==='Enter')inp.blur()}}});
 $('#bImport').onclick=()=>$('#opmlFile').click();
 $('#opmlFile').onchange=async e=>{const f=e.target.files[0];if(f)importOpml(await f.text());e.target.value=''};
+$('#bImportUrl').onclick=()=>{const f=$('#urlForm');f.hidden=!f.hidden;if(!f.hidden)$('#opmlUrl').focus()};
+$('#urlForm').onsubmit=async e=>{e.preventDefault();try{const u=new URL($('#opmlUrl').value.trim(),location.href).href;await importOpml(await get(u));$('#urlForm').hidden=true}catch(er){toast('Не мога да прочета файла: '+(er.message||er))}};
 $('#bExport').onclick=()=>feeds.length?exportOpml():toast('Няма какво да експортираш');
 $('#proxy').onchange=e=>{LS.set('proxy',e.target.value.trim());toast('Проксито е запазено')};
 $('#bPurge').onclick=async()=>{const lim=Date.now()-30*864e5;const ids=items.filter(i=>i.read&&!i.star&&i.ts<lim).map(i=>i.id);await delItems(ids);await reload();toast(`Изтрити ${ids.length} статии`)};
@@ -343,7 +348,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
 
 /* ---------- start ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-reload().then(()=>{if(Date.now()-LS.get('lastRefresh',0)>15*60e3)refresh()}).catch(e=>{$('#status').textContent='Хранилището не е достъпно: '+e.message});
+reload().then(async()=>{if(!feeds.length&&!LS.get('autoOpml',false)){LS.set('autoOpml',true);try{const r=await fetch('subscriptions.opml',{cache:'no-store'});if(r.ok){await importOpml(await r.text());return}}catch(e){}}if(Date.now()-LS.get('lastRefresh',0)>15*60e3)refresh()}).catch(e=>{$('#status').textContent='Хранилището не е достъпно: '+e.message});
 }
 </script>
 </body>
