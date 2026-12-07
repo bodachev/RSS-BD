@@ -192,8 +192,20 @@ async function enablePush(){
     LS.set('vapidKey',publicKey);LS.set('pushOn',true);pushState();toast('Известията са включени');
   }catch(e){st.textContent=e.message||String(e);toast(e.message||'Грешка')}
 }
-async function pushState(){const st=$('#pushState');if(!st)return;if(!LS.get('pushOn',false)){st.textContent='Известията са изключени.';return}
-  try{const d=await wCall('/status');st.textContent=`Включени · ${d.feeds} емисии на сървъра`+(d.lastCheck?` · последна проверка ${new Date(d.lastCheck.at).toLocaleString('bg-BG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`:'')}catch(e){st.textContent='Включени · сървърът не отговаря: '+e.message}}
+const fmtT=t=>new Date(t).toLocaleString('bg-BG',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function pushMsg(p){if(!p||!p.results)return'';if(!p.devices)return'Сървърът няма записано устройство — натисни „Включи известия“.';
+  const r=p.results;if(r.every(x=>x.ok))return`Последно изпращане (${fmtT(p.at)}): прието от Apple ✓`;
+  const bad=r.find(x=>!x.ok);return`Последно изпращане (${fmtT(p.at)}): грешка ${bad.status}${bad.reason?' '+bad.reason:''}`+(bad.status===404||bad.status===410?' — абонаментът е изтекъл, натисни „Включи известия“':'')}
+async function localSub(){try{const reg=await navigator.serviceWorker.getRegistration();return reg&&reg.pushManager?await reg.pushManager.getSubscription():null}catch(e){return null}}
+async function pushState(){const st=$('#pushState');if(!st)return;
+  const perm=typeof Notification==='undefined'?'няма поддръжка':({granted:'granted',denied:'отказано',default:'още не е питано'})[Notification.permission]||Notification.permission;
+  const sub=await localSub();
+  if(!LS.get('pushOn',false)){st.textContent=`Известията са изключени. (разрешение: ${perm})`;return}
+  const lines=[`Разрешение: ${perm==='granted'?'да':perm} · абонамент на телефона: ${sub?'да':'НЕ'}`];
+  try{const d=await wCall('/status');lines.push(`Сървър: ${d.devices} устройства · ${d.feeds} емисии`+(d.lastCheck?` · проверка ${fmtT(d.lastCheck.at)}`:' · още няма проверка'));const m=pushMsg(d.lastPush);if(m)lines.push(m)}
+  catch(e){lines.push('Сървърът не отговаря: '+e.message)}
+  st.innerHTML=lines.map(esc).join('<br>')}
+async function resyncPush(){if(!LS.get('pushOn',false)||!wBase())return;const sub=await localSub();if(!sub)return;try{await wCall('/subscribe',{subscription:sub.toJSON(),feeds:feedList()})}catch(e){}}
 const SUGG=[['BBC News','https://feeds.bbci.co.uk/news/rss.xml'],['The Verge','https://www.theverge.com/rss/index.xml'],['Hacker News','https://hnrss.org/frontpage'],['NASA','https://www.nasa.gov/feed/']];
 
 /* ---------- network ---------- */
@@ -376,13 +388,14 @@ $('#bExport').onclick=()=>feeds.length?exportOpml():toast('Няма какво �
 $('#wUrl').onchange=e=>LS.set('wUrl',e.target.value.trim());
 $('#wKey').onchange=e=>LS.set('wKey',e.target.value.trim());
 $('#bPush').onclick=()=>{LS.set('wUrl',$('#wUrl').value.trim());LS.set('wKey',$('#wKey').value.trim());enablePush()};
-$('#bTest').onclick=async()=>{LS.set('wUrl',$('#wUrl').value.trim());LS.set('wKey',$('#wKey').value.trim());try{const d=await wCall('/test');toast(d.devices?'Изпратено — провери за известие':'Първо натисни „Включи известия“')}catch(e){toast(e.message)}};
+$('#bTest').onclick=async()=>{LS.set('wUrl',$('#wUrl').value.trim());LS.set('wKey',$('#wKey').value.trim());$('#pushState').textContent='Изпращане…';try{const d=await wCall('/test');const m=pushMsg(d);toast(!d.devices?'Първо натисни „Включи известия“':d.results.every(x=>x.ok)?'Apple прие известието — трябва да се появи до минута':'Грешка — виж реда под бутоните');await pushState();if(m)$('#pushState').innerHTML+='<br>'+esc(m)}catch(e){toast(e.message);$('#pushState').textContent=e.message}};
 $('#bPurge').onclick=async()=>{const lim=Date.now()-30*864e5;const ids=items.filter(i=>i.read&&!i.star&&i.ts<lim).map(i=>i.id);await delItems(ids);await reload();toast(`Изтрити ${ids.length} статии`)};
 const clearBadge=()=>{try{navigator.clearAppBadge&&navigator.clearAppBadge()}catch(e){}};clearBadge();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)clearBadge();if(!document.hidden&&Date.now()-LS.get('lastRefresh',0)>15*60e3)refresh()});
 
 /* ---------- start ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+resyncPush();
 reload().then(async()=>{if(!feeds.length&&!LS.get('autoOpml',false)){LS.set('autoOpml',true);try{const r=await fetch('subscriptions.opml',{cache:'no-store'});if(r.ok){await importOpml(await r.text());return}}catch(e){}}if(Date.now()-LS.get('lastRefresh',0)>15*60e3)refresh()}).catch(e=>{$('#status').textContent='Хранилището не е достъпно: '+e.message});
 }
 </script>

@@ -1,5 +1,5 @@
 // Кешира самото приложение, за да се отваря и без интернет.
-const CACHE = 'boyan1-v4';
+const CACHE = 'boyan1-v5';
 const SHELL = ['./', './index.html', './purify.min.js', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
